@@ -1,8 +1,8 @@
 import streamDeck from "@elgato/streamdeck";
 import { NextSong } from "./actions/switch-song";
 
-// We can enable "trace" logging so that all messages between the Stream Deck, and the plugin are recorded. When storing sensitive information
-streamDeck.logger.setLevel("trace");
+// "info" keeps failed requests in the log without recording every message between Stream Deck and the plugin.
+streamDeck.logger.setLevel("info");
 
 // Register actions
 streamDeck.actions.registerAction(new NextSong());

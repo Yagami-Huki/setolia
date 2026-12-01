@@ -100,6 +100,36 @@ jobs:
           : Run Tests 🧪
           ctest --test-dir build_tests --output-on-failure
 
+  streamdeck-plugin:
+    name: Stream Deck Plugin 🎛️
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: streamdeck
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: streamdeck/package-lock.json
+
+      - name: Install Dependencies 🛍️
+        run: npm ci --no-audit --no-fund
+
+      - name: Type Check, Test and Build 🧱
+        run: |
+          : Type Check, Test and Build 🧱
+          npx tsc --noEmit -p .
+          npm test
+          npm run build
+
+      - name: Validate Manifest ✅
+        run: npm run validate
+
   macos-build:
     name: Build for macOS 🍏
     runs-on: macos-15
