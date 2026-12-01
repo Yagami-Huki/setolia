@@ -1,0 +1,46 @@
+{
+	"Name": "SETOLIA",
+	"Version": "0.1.0.0",
+	"Author": "Yagami Huki",
+	"Actions": [
+		{
+			"Name": "Next Song",
+			"UUID": "com.logicboxworks.setolia.next",
+			"Icon": "imgs/actions/switch-song/play",
+			"Tooltip": "Switch to next song.",
+			"Controllers": [
+				"Keypad"
+			],
+			"States": [
+				{
+					"Image": "imgs/actions/switch-song/play",
+					"TitleAlignment": "middle"
+				}
+			]
+		}
+	],
+	"Category": "SETOLIA",
+	"CategoryIcon": "imgs/plugin/music",
+	"CodePath": "bin/plugin.js",
+	"Description": "Stream Deck plugin of SETOLIA",
+	"Icon": "imgs/plugin/setolia",
+	"SDKVersion": 3,
+	"Software": {
+		"MinimumVersion": "6.9"
+	},
+	"OS": [
+		{
+			"Platform": "mac",
+			"MinimumVersion": "12"
+		},
+		{
+			"Platform": "windows",
+			"MinimumVersion": "10"
+		}
+	],
+	"Nodejs": {
+		"Version": "20",
+		"Debug": "enabled"
+	},
+	"UUID": "com.logicboxworks.setolia"
+}
