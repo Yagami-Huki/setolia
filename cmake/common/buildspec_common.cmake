@@ -62,14 +62,17 @@ function(_setup_obs_studio)
     set(_cmake_extra "-DCMAKE_OSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}")
   endif()
 
+  # Only libobs and obs-frontend-api are built here, as SDK for the plugin. Newer compilers report new
+  # warnings in these OBS sources (e.g. MSVC 19.52: C4244 in libobs/obs-properties.c), which OBS turns into
+  # errors by default; the plugin itself keeps its own warnings-as-errors setting.
   message(STATUS "Configure ${label} (${arch})")
   execute_process(
     COMMAND
       "${CMAKE_COMMAND}" -S "${dependencies_dir}/${_obs_destination}" -B
       "${dependencies_dir}/${_obs_destination}/build_${arch}" -G ${_cmake_generator} "${_cmake_arch}"
       -DOBS_CMAKE_VERSION:STRING=3.0.0 -DENABLE_PLUGINS:BOOL=OFF -DENABLE_FRONTEND:BOOL=OFF
-      -DOBS_VERSION_OVERRIDE:STRING=${_obs_version} "-DCMAKE_PREFIX_PATH='${CMAKE_PREFIX_PATH}'" ${_is_fresh}
-      ${_cmake_extra}
+      -DCMAKE_COMPILE_WARNING_AS_ERROR:BOOL=OFF -DOBS_VERSION_OVERRIDE:STRING=${_obs_version}
+      "-DCMAKE_PREFIX_PATH='${CMAKE_PREFIX_PATH}'" ${_is_fresh} ${_cmake_extra}
     RESULT_VARIABLE _process_result
     COMMAND_ERROR_IS_FATAL ANY
     OUTPUT_QUIET
@@ -82,6 +85,7 @@ function(_setup_obs_studio)
     WORKING_DIRECTORY "${dependencies_dir}/${_obs_destination}"
     RESULT_VARIABLE _process_result
     COMMAND_ERROR_IS_FATAL ANY
+    OUTPUT_QUIET
   )
   message(STATUS "Build ${label} (Debug - ${arch}) - done")
 
@@ -91,6 +95,7 @@ function(_setup_obs_studio)
     WORKING_DIRECTORY "${dependencies_dir}/${_obs_destination}"
     RESULT_VARIABLE _process_result
     COMMAND_ERROR_IS_FATAL ANY
+    OUTPUT_QUIET
   )
   message(STATUS "Build ${label} (Reelase - ${arch}) - done")
 
