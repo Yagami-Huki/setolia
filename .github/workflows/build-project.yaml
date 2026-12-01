@@ -335,6 +335,26 @@ jobs:
 
           "pluginName=${ProductName}" >> $env:GITHUB_OUTPUT
           "pluginVersion=${ProductVersion}" >> $env:GITHUB_OUTPUT
+          "pluginDisplayName=$($BuildSpec.displayName)" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: streamdeck/package-lock.json
+
+      - name: Build Stream Deck Plugin 🎛️
+        working-directory: streamdeck
+        run: |
+          # Build Stream Deck Plugin 🎛️
+          # Packed with the SETOLIA version (x.y.z -> x.y.z.0) so both always match.
+          New-Item -ItemType Directory -Force -Path "${{ github.workspace }}/release" | Out-Null
+          npm ci --no-audit --no-fund
+          npm run build
+          npx streamdeck pack com.logicboxworks.setolia.sdPlugin `
+            --output "${{ github.workspace }}/release" `
+            --version "${{ steps.setup.outputs.pluginVersion }}.0" `
+            --force --no-update-check
 
       - name: Build Plugin 🧱
         uses: ./.github/actions/build-plugin
@@ -364,10 +384,28 @@ jobs:
             /DCONFIG="${{ needs.check-event.outputs.config }}" `
             installer.nsi
 
+      - name: Bundle Distribution 📦
+        if: fromJSON(needs.check-event.outputs.package)
+        run: |
+          # Bundle Distribution 📦
+          # SETOLIA-x.y.z.zip: the installer and the Stream Deck plugin, as distributed on Booth.
+          $Version = "${{ steps.setup.outputs.pluginVersion }}"
+          $CompressArgs = @{
+            Path = @(
+              "${{ steps.setup.outputs.pluginName }}-${Version}-windows-x64-Installer.exe"
+              "release/com.logicboxworks.setolia.streamDeckPlugin"
+            )
+            DestinationPath = "release/${{ steps.setup.outputs.pluginDisplayName }}-${Version}.zip"
+            CompressionLevel = 'Optimal'
+          }
+          Compress-Archive -Force @CompressArgs
+
       - name: Upload Artifacts 📡
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.setup.outputs.pluginName }}-${{ steps.setup.outputs.pluginVersion }}-windows-x64-${{ needs.check-event.outputs.commitHash }}
           path: |
             ${{ github.workspace }}/release/${{ steps.setup.outputs.pluginName }}-${{ steps.setup.outputs.pluginVersion }}-windows-x64*.*
+            ${{ github.workspace }}/release/${{ steps.setup.outputs.pluginDisplayName }}-${{ steps.setup.outputs.pluginVersion }}.zip
+            ${{ github.workspace }}/release/*.streamDeckPlugin
             *.exe

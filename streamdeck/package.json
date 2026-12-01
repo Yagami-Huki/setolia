@@ -3,7 +3,8 @@
         "build": "rollup -c",
         "watch": "rollup -c -w --watch.onEnd=\"streamdeck restart com.logicboxworks.setolia\"",
         "test": "node --test \"test/**/*.test.ts\"",
-        "validate": "streamdeck validate com.logicboxworks.setolia.sdPlugin"
+        "validate": "streamdeck validate com.logicboxworks.setolia.sdPlugin",
+        "package-plugin": "streamdeck pack com.logicboxworks.setolia.sdPlugin --force --no-update-check"
     },
     "type": "module",
     "devDependencies": {
