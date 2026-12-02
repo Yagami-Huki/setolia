@@ -1,0 +1,55 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>SETOLIA Next Song</title>
+<style>
+	body { margin: 0; padding: 12px 8px; background: #2d2d2d; color: #d8d8d8; font: 12px/1.4 -apple-system, "Segoe UI", sans-serif; }
+	.item { display: flex; align-items: center; gap: 8px; }
+	label { flex: 0 0 96px; text-align: right; color: #969696; }
+	input { flex: 1; min-width: 0; box-sizing: border-box; height: 26px; padding: 0 8px; background: #3d3d3d; color: #d8d8d8; border: 1px solid #3d3d3d; border-radius: 3px; font: inherit; }
+	input:focus { outline: none; border-color: #0078ff; }
+	input:invalid { border-color: #d0453a; }
+	.hint { margin: 8px 0 0 104px; color: #969696; }
+</style>
+</head>
+<body>
+<div class="item">
+	<label for="port" id="port-label">Server Port</label>
+	<input id="port" type="number" min="1024" max="65535" step="1" placeholder="8080">
+</div>
+<p class="hint" id="hint">Same number as "Server Port" in the SETOLIA dock (default 8080).</p>
+<script>
+	// Stream Deck calls connectElgatoStreamDeckSocket() when the property inspector opens.
+	const input = document.getElementById("port");
+	let socket = null;
+	let context = null;
+
+	function connectElgatoStreamDeckSocket(port, propertyInspectorUUID, registerEvent, info, actionInfo) {
+		context = propertyInspectorUUID;
+
+		const language = (JSON.parse(info).application || {}).language || "en";
+		if (language.startsWith("ja")) {
+			document.getElementById("port-label").textContent = "サーバーポート";
+			document.getElementById("hint").textContent = "SETOLIA のドックの「サーバーポート」と同じ番号（既定: 8080）";
+		}
+
+		const settings = (JSON.parse(actionInfo).payload || {}).settings || {};
+		input.value = settings.port !== undefined ? String(settings.port) : "";
+
+		socket = new WebSocket("ws://127.0.0.1:" + port);
+		socket.onopen = () => socket.send(JSON.stringify({ event: registerEvent, uuid: propertyInspectorUUID }));
+	}
+
+	input.addEventListener("change", () => {
+		if (!socket || socket.readyState !== WebSocket.OPEN || !input.checkValidity()) {
+			return;
+		}
+		const value = input.value.trim();
+		// An empty field removes the setting, so the plugin uses the default port.
+		const payload = value === "" ? {} : { port: Number(value) };
+		socket.send(JSON.stringify({ event: "setSettings", context: context, payload: payload }));
+	});
+</script>
+</body>
+</html>

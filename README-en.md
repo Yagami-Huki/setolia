@@ -107,13 +107,13 @@ Stream Deck can trigger it too, by sending the assigned key with its standard "H
 - No `Origin` header (curl, most Stream Deck plugins)
 - `Origin` is `http://127.0.0.1:<port>` or `http://localhost:<port>`
 
-Some Stream Deck plugins send requests from an embedded browser with an `Origin` header; with the option enabled they can no longer switch songs (use the hotkey above instead). Whenever `/next` receives an `Origin` header, the OBS log shows `POST /next with Origin '...'` regardless of the setting (once per origin and session). Trigger a song change from your plugin and check the log before enabling the option.
+The SETOLIA Stream Deck plugin sends no `Origin` header, so it keeps working with the option enabled. Other Stream Deck plugins may send requests from an embedded browser with an `Origin` header; with the option enabled they can no longer switch songs (use the hotkey above instead). Whenever `/next` receives an `Origin` header, the OBS log shows `POST /next with Origin '...'` regardless of the setting (once per origin and session). Trigger a song change from your plugin and check the log before enabling the option.
 
 ### Changing the server port
 
 The HTTP server uses port `8080` by default. If another application already uses 8080, the dock shows "Port 8080 is not available" in red. Enter another number (1024–65535) under "Server Port" at the bottom of the dock and press "Apply": the server restarts on that port and existing template browser sources are rewritten to the new port. The setting is saved and used on the next start.
 
-If you call `http://127.0.0.1:8080/next` from Stream Deck or similar tools, update the port in those URLs as well.
+If you call `http://127.0.0.1:8080/next` from Stream Deck or similar tools, update the port in those URLs as well. In the SETOLIA Stream Deck plugin, enter the same number under "Server Port" in the settings of the "Next Song" action.
 
 If the new port is used by another application, the server keeps running on the previous port and the dock shows "Port <new> is not available (still running on <old>)". The setting is not changed in that case.
 
