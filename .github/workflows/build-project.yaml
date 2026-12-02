@@ -127,6 +127,10 @@ jobs:
           npm test
           npm run build
 
+      - name: Run Plugin End-to-End Test 🔌
+        # Starts the built plugin against a stand-in Stream Deck and SETOLIA server.
+        run: npm run test:e2e
+
       - name: Validate Manifest ✅
         run: npm run validate
 
