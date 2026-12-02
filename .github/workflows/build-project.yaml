@@ -393,10 +393,14 @@ jobs:
         run: |
           # Bundle Distribution 📦
           # SETOLIA-x.y.z.zip: the installer and the Stream Deck plugin, as distributed on Booth.
+          # The installer is moved to release/ as well, so every uploaded file sits at the top of the artifact
+          # (the release job only picks up files there).
           $Version = "${{ steps.setup.outputs.pluginVersion }}"
+          $Installer = "${{ steps.setup.outputs.pluginName }}-${Version}-windows-x64-Installer.exe"
+          Move-Item -Force -Path $Installer -Destination "release/${Installer}"
           $CompressArgs = @{
             Path = @(
-              "${{ steps.setup.outputs.pluginName }}-${Version}-windows-x64-Installer.exe"
+              "release/${Installer}"
               "release/com.logicboxworks.setolia.streamDeckPlugin"
             )
             DestinationPath = "release/${{ steps.setup.outputs.pluginDisplayName }}-${Version}.zip"
@@ -412,4 +416,4 @@ jobs:
             ${{ github.workspace }}/release/${{ steps.setup.outputs.pluginName }}-${{ steps.setup.outputs.pluginVersion }}-windows-x64*.*
             ${{ github.workspace }}/release/${{ steps.setup.outputs.pluginDisplayName }}-${{ steps.setup.outputs.pluginVersion }}.zip
             ${{ github.workspace }}/release/*.streamDeckPlugin
-            *.exe
+            ${{ github.workspace }}/release/*.exe
