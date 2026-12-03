@@ -345,7 +345,17 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: streamdeck/package-lock.json
+          cache-dependency-path: |
+            streamdeck/package-lock.json
+            manual/package-lock.json
+
+      - name: Build Manual 📖
+        working-directory: manual
+        run: |
+          # Build Manual 📖
+          # manual.md -> PDF with the runner's Chrome; the version comes from buildspec.json.
+          npm ci --no-audit --no-fund
+          node build.mjs "${{ github.workspace }}/release/SETOLIA-manual-${{ steps.setup.outputs.pluginVersion }}.pdf"
 
       - name: Build Stream Deck Plugin 🎛️
         working-directory: streamdeck
@@ -392,12 +402,17 @@ jobs:
         if: fromJSON(needs.check-event.outputs.package)
         run: |
           # Bundle Distribution 📦
-          # SETOLIA-x.y.z.zip: the installer and the Stream Deck plugin, as distributed on Booth.
+          # SETOLIA-x.y.z.zip: the installer, the Stream Deck plugin and the user manual, as distributed on Booth.
+          # The installer is moved to release/ as well, so every uploaded file sits at the top of the artifact
+          # (the release job only picks up files there).
           $Version = "${{ steps.setup.outputs.pluginVersion }}"
+          $Installer = "${{ steps.setup.outputs.pluginName }}-${Version}-windows-x64-Installer.exe"
+          Move-Item -Force -Path $Installer -Destination "release/${Installer}"
           $CompressArgs = @{
             Path = @(
-              "${{ steps.setup.outputs.pluginName }}-${Version}-windows-x64-Installer.exe"
+              "release/${Installer}"
               "release/com.logicboxworks.setolia.streamDeckPlugin"
+              "release/SETOLIA-manual-${Version}.pdf"
             )
             DestinationPath = "release/${{ steps.setup.outputs.pluginDisplayName }}-${Version}.zip"
             CompressionLevel = 'Optimal'
@@ -412,4 +427,5 @@ jobs:
             ${{ github.workspace }}/release/${{ steps.setup.outputs.pluginName }}-${{ steps.setup.outputs.pluginVersion }}-windows-x64*.*
             ${{ github.workspace }}/release/${{ steps.setup.outputs.pluginDisplayName }}-${{ steps.setup.outputs.pluginVersion }}.zip
             ${{ github.workspace }}/release/*.streamDeckPlugin
-            *.exe
+            ${{ github.workspace }}/release/SETOLIA-manual-*.pdf
+            ${{ github.workspace }}/release/*.exe
