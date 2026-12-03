@@ -13,6 +13,19 @@ const sdPlugin = "com.logicboxworks.setolia.sdPlugin";
  */
 const config = {
 	input: "src/plugin.ts",
+	onwarn(warning, warn) {
+		// zod (pulled in by @elgato/streamdeck) imports its own modules in a cycle and has comments that Rollup
+		// cannot use as annotations. Both are harmless for the bundle; hide them only when they come from
+		// node_modules, so warnings about our own code still show.
+		const inNodeModules = (id) => typeof id === "string" && id.includes("node_modules");
+		if (warning.code === "CIRCULAR_DEPENDENCY" && (warning.ids ?? []).every(inNodeModules)) {
+			return;
+		}
+		if (warning.code === "INVALID_ANNOTATION" && inNodeModules(warning.id)) {
+			return;
+		}
+		warn(warning);
+	},
 	output: {
 		file: `${sdPlugin}/bin/plugin.js`,
 		sourcemap: isWatching,
