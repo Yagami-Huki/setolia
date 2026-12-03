@@ -71,6 +71,69 @@ jobs:
             echo "pluginName=${plugin_name}" >> $GITHUB_OUTPUT
           fi
 
+  unit-tests:
+    name: Unit Tests 🧪
+    runs-on: ubuntu-24.04
+    # apt can hang when the runner's package mirror is unreachable; fail fast instead of waiting for the 6 h default.
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Dependencies 🛍️
+        run: |
+          : Install Dependencies 🛍️
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build g++ qt6-base-dev
+
+      - name: Build Tests 🧱
+        # The tests only need Qt6 Core, so they are configured on their own (no OBS sources required).
+        run: |
+          : Build Tests 🧱
+          cmake -S tests -B build_tests -G Ninja -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build_tests
+
+      - name: Run Tests 🧪
+        run: |
+          : Run Tests 🧪
+          ctest --test-dir build_tests --output-on-failure
+
+  streamdeck-plugin:
+    name: Stream Deck Plugin 🎛️
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: streamdeck
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: streamdeck/package-lock.json
+
+      - name: Install Dependencies 🛍️
+        run: npm ci --no-audit --no-fund
+
+      - name: Type Check, Test and Build 🧱
+        run: |
+          : Type Check, Test and Build 🧱
+          npx tsc --noEmit -p .
+          npm test
+          npm run build
+
+      - name: Run Plugin End-to-End Test 🔌
+        # Starts the built plugin against a stand-in Stream Deck and SETOLIA server.
+        run: npm run test:e2e
+
+      - name: Validate Manifest ✅
+        run: npm run validate
+
   macos-build:
     name: Build for macOS 🍏
     runs-on: macos-15
@@ -276,6 +339,36 @@ jobs:
 
           "pluginName=${ProductName}" >> $env:GITHUB_OUTPUT
           "pluginVersion=${ProductVersion}" >> $env:GITHUB_OUTPUT
+          "pluginDisplayName=$($BuildSpec.displayName)" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            streamdeck/package-lock.json
+            manual/package-lock.json
+
+      - name: Build Manual 📖
+        working-directory: manual
+        run: |
+          # Build Manual 📖
+          # manual.md -> PDF with the runner's Chrome; the version comes from buildspec.json.
+          npm ci --no-audit --no-fund
+          node build.mjs "${{ github.workspace }}/release/SETOLIA-manual-${{ steps.setup.outputs.pluginVersion }}.pdf"
+
+      - name: Build Stream Deck Plugin 🎛️
+        working-directory: streamdeck
+        run: |
+          # Build Stream Deck Plugin 🎛️
+          # Packed with the SETOLIA version (x.y.z -> x.y.z.0) so both always match.
+          New-Item -ItemType Directory -Force -Path "${{ github.workspace }}/release" | Out-Null
+          npm ci --no-audit --no-fund
+          npm run build
+          npx streamdeck pack com.logicboxworks.setolia.sdPlugin `
+            --output "${{ github.workspace }}/release" `
+            --version "${{ steps.setup.outputs.pluginVersion }}.0" `
+            --force --no-update-check
 
       - name: Build Plugin 🧱
         uses: ./.github/actions/build-plugin
@@ -305,10 +398,34 @@ jobs:
             /DCONFIG="${{ needs.check-event.outputs.config }}" `
             installer.nsi
 
+      - name: Bundle Distribution 📦
+        if: fromJSON(needs.check-event.outputs.package)
+        run: |
+          # Bundle Distribution 📦
+          # SETOLIA-x.y.z.zip: the installer, the Stream Deck plugin and the user manual, as distributed on Booth.
+          # The installer is moved to release/ as well, so every uploaded file sits at the top of the artifact
+          # (the release job only picks up files there).
+          $Version = "${{ steps.setup.outputs.pluginVersion }}"
+          $Installer = "${{ steps.setup.outputs.pluginName }}-${Version}-windows-x64-Installer.exe"
+          Move-Item -Force -Path $Installer -Destination "release/${Installer}"
+          $CompressArgs = @{
+            Path = @(
+              "release/${Installer}"
+              "release/com.logicboxworks.setolia.streamDeckPlugin"
+              "release/SETOLIA-manual-${Version}.pdf"
+            )
+            DestinationPath = "release/${{ steps.setup.outputs.pluginDisplayName }}-${Version}.zip"
+            CompressionLevel = 'Optimal'
+          }
+          Compress-Archive -Force @CompressArgs
+
       - name: Upload Artifacts 📡
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.setup.outputs.pluginName }}-${{ steps.setup.outputs.pluginVersion }}-windows-x64-${{ needs.check-event.outputs.commitHash }}
           path: |
             ${{ github.workspace }}/release/${{ steps.setup.outputs.pluginName }}-${{ steps.setup.outputs.pluginVersion }}-windows-x64*.*
-            *.exe
+            ${{ github.workspace }}/release/${{ steps.setup.outputs.pluginDisplayName }}-${{ steps.setup.outputs.pluginVersion }}.zip
+            ${{ github.workspace }}/release/*.streamDeckPlugin
+            ${{ github.workspace }}/release/SETOLIA-manual-*.pdf
+            ${{ github.workspace }}/release/*.exe

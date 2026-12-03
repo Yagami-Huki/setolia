@@ -1,0 +1,8 @@
+{
+    "Name": "SETOLIA",
+    "Description": "Stream Deck plugin of SETOLIA",
+    "com.logicboxworks.setolia.next": {
+        "Name": "Next Song",
+        "Tooltip": "Switch to the next song"
+    }
+}

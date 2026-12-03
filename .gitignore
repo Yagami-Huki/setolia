@@ -9,6 +9,9 @@
 !/deps
 !/scripts
 !/src
+!/streamdeck
+!/manual
+!/tests
 !.clang-format
 !.gersemirc
 !.gitignore

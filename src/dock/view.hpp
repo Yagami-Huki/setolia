@@ -7,6 +7,7 @@ class QTimer;
 class QTextEdit;
 class QPushButton;
 class QComboBox;
+class QSpinBox;
 
 struct DockViewParts {
 	// Realtime Clock
@@ -28,6 +29,8 @@ struct DockViewParts {
 	QLineEdit *timestampDisplay = nullptr;
 	QCheckBox *timestampToggle = nullptr;
 	QTimer *timestampTimer = nullptr;
+	// Shown after a restart within setolia::kStreamResumeWindowMs of the previous stream.
+	QPushButton *resumeTimestampButton = nullptr;
 
 	// Reset
 	QPushButton *resetButton = nullptr;
@@ -37,6 +40,15 @@ struct DockViewParts {
 	QPushButton *openTemplateButton = nullptr;
 	QPushButton *reloadTemplateButton = nullptr;
 	QPushButton *addButton = nullptr;
+
+	// HTTP server
+	QLabel *serverStatusLabel = nullptr;
+	QSpinBox *serverPortSpinBox = nullptr;
+	QPushButton *applyServerPortButton = nullptr;
+	QCheckBox *restrictNextOriginToggle = nullptr;
+
+	// Debounced settings save
+	QTimer *saveTimer = nullptr;
 
 	// Lyric Search
 	QLineEdit *lyricSearchText = nullptr;

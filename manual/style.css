@@ -1,0 +1,180 @@
+/* SETOLIA user manual: A4 portrait, printed to PDF by build.mjs. */
+@page {
+	size: A4;
+	margin: 18mm 18mm 20mm;
+}
+
+:root {
+	--navy: #0f3b7d;
+	--navy-soft: #3d5a8a;
+	--ink: #1f2a3c;
+	--tint: #eef2f9;
+	--line: #c9d3e3;
+}
+
+html {
+	font-family: "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", "Meiryo", sans-serif;
+	font-size: 10.5pt;
+	line-height: 1.75;
+	color: var(--ink);
+	-webkit-print-color-adjust: exact;
+	print-color-adjust: exact;
+}
+
+body {
+	margin: 0;
+}
+
+/* Cover */
+.cover {
+	height: 250mm;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	padding-left: 8mm;
+	border-left: 6px solid var(--navy);
+	break-after: page;
+}
+.cover-eyebrow {
+	margin: 0;
+	font-size: 14pt;
+	font-weight: 700;
+	color: var(--navy);
+}
+.cover-title {
+	margin: 4mm 0 2mm;
+	font-size: 54pt;
+	line-height: 1.1;
+	letter-spacing: 1pt;
+	color: var(--navy);
+	border: none;
+	padding: 0;
+	break-before: auto;
+}
+.cover-subtitle {
+	margin: 0;
+	font-size: 16pt;
+	font-weight: 700;
+	color: var(--navy);
+}
+
+/* Table of contents */
+.toc {
+	break-after: page;
+}
+.toc ol {
+	font-size: 13pt;
+	font-weight: 700;
+	color: var(--navy);
+	line-height: 2.2;
+}
+
+/* Headings */
+h1,
+h2,
+h3 {
+	color: var(--navy);
+	line-height: 1.4;
+	break-after: avoid;
+}
+h1 {
+	font-size: 20pt;
+	margin: 0 0 6mm;
+	padding-bottom: 2mm;
+	border-bottom: 2px solid var(--navy);
+	break-before: page;
+}
+h2 {
+	font-size: 14pt;
+	margin: 8mm 0 3mm;
+	padding-left: 3mm;
+	border-left: 4px solid var(--navy);
+}
+
+p,
+li {
+	orphans: 2;
+	widows: 2;
+}
+strong {
+	color: var(--navy);
+}
+code {
+	font-family: "Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace;
+	font-size: 0.92em;
+	background: var(--tint);
+	padding: 0 3px;
+	border-radius: 3px;
+}
+pre {
+	background: var(--tint);
+	padding: 4mm 5mm;
+	border-radius: 4px;
+	break-inside: avoid;
+}
+pre code {
+	background: none;
+	padding: 0;
+}
+.path {
+	font-family: "Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace;
+	background: var(--navy);
+	color: #fbfcfe;
+	padding: 3mm 5mm;
+	border-radius: 4px;
+	font-weight: 700;
+}
+
+/* Tables */
+table {
+	width: 100%;
+	border-collapse: collapse;
+	margin: 3mm 0;
+	break-inside: avoid;
+}
+th,
+td {
+	border: 1px solid var(--line);
+	padding: 2mm 3mm;
+	text-align: left;
+}
+th {
+	background: var(--navy);
+	color: #fbfcfe;
+}
+
+/* Figures (screenshots) */
+figure {
+	margin: 4mm 0;
+	text-align: center;
+	break-inside: avoid;
+}
+figure img {
+	max-width: 100%;
+	max-height: 110mm;
+	border: 1px solid var(--line);
+	border-radius: 3px;
+}
+figure img.narrow {
+	max-width: 60%;
+}
+figure.pair,
+figure.triple {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	align-items: flex-start;
+	gap: 4mm;
+}
+figure.pair img {
+	max-width: 47%;
+}
+figure.triple img {
+	max-width: 31%;
+}
+figcaption {
+	flex-basis: 100%;
+	margin-top: 2mm;
+	font-size: 9pt;
+	color: var(--navy-soft);
+}

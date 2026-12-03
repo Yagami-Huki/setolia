@@ -1,0 +1,8 @@
+{
+    "Name": "SETOLIA",
+    "Description": "SETOLIA 用 Stream Deck プラグイン",
+    "com.logicboxworks.setolia.next": {
+        "Name": "次の曲",
+        "Tooltip": "次の曲に切り替える"
+    }
+}

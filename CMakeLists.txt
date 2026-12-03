@@ -4,8 +4,10 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/common/bootstrap.cmake" NO_POLICY_SCO
 
 project(${_name} VERSION ${_version})
 
-option(ENABLE_FRONTEND_API "Use obs-frontend-api for UI functionality" OFF)
-option(ENABLE_QT "Use Qt functionality" OFF)
+# Both are required by SETOLIA (dock, frontend events); ON matches CMakePresets.json.
+option(ENABLE_FRONTEND_API "Use obs-frontend-api for UI functionality" ON)
+option(ENABLE_QT "Use Qt functionality" ON)
+option(ENABLE_TESTS "Build OBS-independent unit tests (run with ctest)" OFF)
 
 include(compilerconfig)
 include(defaults)
@@ -34,29 +36,74 @@ if(ENABLE_QT)
   )
 endif()
 
-target_sources(${CMAKE_PROJECT_NAME} PRIVATE
-  src/setolia.cpp
-  src/setolia.hpp
-  src/dock/widget.cpp
-  src/dock/widget.hpp
-  src/dock/view.hpp
-  src/dock/action.cpp
-  src/dock/action.hpp
-  src/source/template_manager.cpp
-  src/source/template_manager.hpp
-  src/source/tagged_text_source_manager.cpp
-  src/source/tagged_text_source_manager.hpp
-  src/source/setolia_text_sources.cpp
-  src/source/setolia_text_sources.hpp
-  src/source/http_sync_server.cpp
-  src/source/http_sync_server.hpp
-  src/config/config_manager.cpp
-  src/config/config_manager.hpp
-  )
-
-target_compile_definitions(
+target_sources(
   ${CMAKE_PROJECT_NAME}
-  PRIVATE PLUGIN_VERSION="${CMAKE_PROJECT_VERSION}"
+  PRIVATE
+    src/setolia.cpp
+    src/setolia.hpp
+    src/dock/widget.cpp
+    src/dock/widget.hpp
+    src/dock/view.hpp
+    src/dock/action.cpp
+    src/dock/action.hpp
+    src/dock/stream_session.cpp
+    src/dock/stream_session.hpp
+    src/source/template_manager.cpp
+    src/source/template_manager.hpp
+    src/source/template_paths.cpp
+    src/source/template_paths.hpp
+    src/source/template_paths_obs.cpp
+    src/source/tagged_text_source_manager.cpp
+    src/source/tagged_text_source_manager.hpp
+    src/source/setolia_text_sources.cpp
+    src/source/setolia_text_sources.hpp
+    src/source/http_sync_server.cpp
+    src/source/http_sync_server.hpp
+    src/source/ws_frame.hpp
+    src/source/timestamp.cpp
+    src/source/timestamp.hpp
+    src/source/next_request_policy.cpp
+    src/source/next_request_policy.hpp
+    src/config/config_manager.cpp
+    src/config/config_manager.hpp
 )
 
+# Names of the bundled templates, used to find custom templates that older versions kept in the bundled folder.
+file(
+  GLOB _setolia_template_entries
+  LIST_DIRECTORIES true
+  CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/data/templates/*"
+)
+set(SETOLIA_BUILTIN_TEMPLATE_NAMES "")
+foreach(_entry IN LISTS _setolia_template_entries)
+  if(IS_DIRECTORY "${_entry}")
+    cmake_path(GET _entry FILENAME _template_name)
+    string(APPEND SETOLIA_BUILTIN_TEMPLATE_NAMES "\t\"${_template_name}\",\n")
+  endif()
+endforeach()
+configure_file(src/source/builtin_templates.hpp.in "${CMAKE_CURRENT_BINARY_DIR}/generated/builtin_templates.hpp" @ONLY)
+target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+
+# Linux links shared modules with undefined symbols by default, so a missing definition only shows up when OBS
+# loads the plugin (Windows fails at link time). Make Linux builds fail at link time too.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  target_link_options(${CMAKE_PROJECT_NAME} PRIVATE "LINKER:--no-undefined")
+endif()
+
+target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE PLUGIN_VERSION="${CMAKE_PROJECT_VERSION}")
+
 set_target_properties_plugin(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME ${_name})
+
+# Plugin manifest read by the OBS 32+ plugin manager (<data>/manifest.json; ignored by older OBS).
+# Generated so its version always matches buildspec.json.
+string(JSON SETOLIA_MANIFEST_DISPLAY_NAME GET ${buildspec} displayName)
+set(SETOLIA_MANIFEST_NAME "${_name}")
+set(SETOLIA_MANIFEST_VERSION "${_version}")
+configure_file(cmake/common/manifest.json.in "${CMAKE_CURRENT_BINARY_DIR}/manifest.json" @ONLY)
+target_add_resource(${CMAKE_PROJECT_NAME} "${CMAKE_CURRENT_BINARY_DIR}/manifest.json")
+
+if(ENABLE_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
+endif()

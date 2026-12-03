@@ -2,6 +2,7 @@
 
 #include "action.hpp"
 #include "../config/config_manager.hpp"
+#include "../source/template_paths.hpp"
 
 #include <obs-module.h>
 
@@ -12,6 +13,7 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QSpinBox>
 #include <QTextEdit>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -37,6 +39,25 @@ void SetoliaDockWidget::onStreamingStarted()
 void SetoliaDockWidget::onStreamingStopped()
 {
 	actions->stopStreamingTimer();
+}
+
+void SetoliaDockWidget::onFinishedLoading()
+{
+	actions->resumeStreamingTimerIfActive();
+}
+
+void SetoliaDockWidget::finalize()
+{
+	if (finalized) {
+		return;
+	}
+	finalized = true;
+	actions->flushPendingSave(); // also stores the current hotkey bindings
+	actions->unregisterHotkeys();
+	actions->stopStreaming();
+	actions->stopClock();
+	actions->stopStreamingTimer();
+	actions->deactivate();
 }
 
 void SetoliaDockWidget::buildUI()
@@ -99,6 +120,10 @@ void SetoliaDockWidget::buildUI()
 	viewParts.timestampToggle = new QCheckBox(obs_module_text("TOGGLE_TIMESTAMP"), content);
 	viewParts.timestampToggle->setChecked(false);
 	viewParts.timestampTimer = new QTimer(this);
+	viewParts.resumeTimestampButton = new QPushButton(content);
+	viewParts.resumeTimestampButton->setCursor(Qt::PointingHandCursor);
+	viewParts.resumeTimestampButton->setToolTip(obs_module_text("RESUME_TIMESTAMP_TOOLTIP"));
+	viewParts.resumeTimestampButton->setVisible(false);
 
 	auto *lyricLabel = new QLabel(obs_module_text("LYRIC_SEARCH_LABEL"), content);
 	lyricLabel->setStyleSheet("font-weight: bold;");
@@ -119,6 +144,26 @@ void SetoliaDockWidget::buildUI()
 	viewParts.reloadTemplateButton = new QPushButton(obs_module_text("RELOAD_TEMPLATE_BUTTON"), content);
 	viewParts.addButton = new QPushButton(obs_module_text("ADD_BUTTON"), content);
 
+	auto *serverPortLabel = new QLabel(obs_module_text("SERVER_PORT_LABEL"), content);
+	serverPortLabel->setStyleSheet("font-weight: bold;");
+	auto *serverPortLayout = new QHBoxLayout();
+	viewParts.serverPortSpinBox = new QSpinBox(content);
+	viewParts.serverPortSpinBox->setRange(setolia::kMinHttpServerPort, setolia::kMaxHttpServerPort);
+	viewParts.serverPortSpinBox->setValue(setolia::kDefaultHttpServerPort);
+	viewParts.serverPortSpinBox->setGroupSeparatorShown(false);
+	viewParts.applyServerPortButton = new QPushButton(obs_module_text("SERVER_PORT_APPLY_BUTTON"), content);
+	viewParts.applyServerPortButton->setCursor(Qt::PointingHandCursor);
+	serverPortLayout->addWidget(viewParts.serverPortSpinBox, 1);
+	serverPortLayout->addWidget(viewParts.applyServerPortButton);
+	viewParts.serverStatusLabel = new QLabel(content);
+	viewParts.serverStatusLabel->setWordWrap(true);
+	viewParts.restrictNextOriginToggle = new QCheckBox(obs_module_text("RESTRICT_NEXT_ORIGIN"), content);
+	viewParts.restrictNextOriginToggle->setChecked(false);
+	viewParts.restrictNextOriginToggle->setToolTip(obs_module_text("RESTRICT_NEXT_ORIGIN_TOOLTIP"));
+
+	viewParts.saveTimer = new QTimer(this);
+	viewParts.saveTimer->setSingleShot(true);
+
 	contentLayout->addWidget(viewParts.clockLabel);
 	contentLayout->addWidget(viewParts.clockDisplay);
 	contentLayout->addSpacing(10);
@@ -133,6 +178,7 @@ void SetoliaDockWidget::buildUI()
 	contentLayout->addSpacing(10);
 	contentLayout->addWidget(viewParts.nextButton);
 	contentLayout->addWidget(viewParts.timestampDisplay);
+	contentLayout->addWidget(viewParts.resumeTimestampButton);
 	contentLayout->addWidget(viewParts.timestampToggle);
 	contentLayout->addWidget(lyricLabel);
 	contentLayout->addLayout(lyricLayout);
@@ -146,6 +192,11 @@ void SetoliaDockWidget::buildUI()
 	contentLayout->addSpacing(10);
 	contentLayout->addWidget(viewParts.clockToggle);
 	contentLayout->addWidget(viewParts.nextToggle);
+	contentLayout->addSpacing(10);
+	contentLayout->addWidget(serverPortLabel);
+	contentLayout->addLayout(serverPortLayout);
+	contentLayout->addWidget(viewParts.serverStatusLabel);
+	contentLayout->addWidget(viewParts.restrictNextOriginToggle);
 	contentLayout->addStretch();
 
 	scrollArea->setWidget(content);
@@ -154,10 +205,9 @@ void SetoliaDockWidget::buildUI()
 
 	setObjectName("SETOLIA_Dock");
 	setWindowTitle("SETOLIA");
-	setWindowFlags(Qt::Widget | Qt::WindowStaysOnTopHint);
+	// No window flags / WA_DeleteOnClose: this widget lives inside an OBS dock, whose lifetime OBS manages.
 	setMinimumSize(250, 400);
 	setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-	setAttribute(Qt::WA_DeleteOnClose);
 }
 
 void SetoliaDockWidget::wireSignals()
@@ -167,19 +217,30 @@ void SetoliaDockWidget::wireSignals()
 	connect(viewParts.setlistText, &QTextEdit::textChanged, this, [this]() { actions->onTextStateChanged(); });
 
 	connect(viewParts.nextButton, &QPushButton::clicked, this, [this]() { actions->nextSong(); });
+	connect(viewParts.resumeTimestampButton, &QPushButton::clicked, this,
+		[this]() { actions->continueFromPreviousStream(); });
 	connect(viewParts.resetButton, &QPushButton::clicked, this, [this]() { actions->resetAll(); });
 	connect(viewParts.lyricSearchButton, &QPushButton::clicked, this, [this]() { actions->lyricSearch(); });
 	connect(viewParts.openTemplateButton, &QPushButton::clicked, this,
 		[this]() { actions->openTemplateDirectory(); });
 	connect(viewParts.reloadTemplateButton, &QPushButton::clicked, this, [this]() { actions->reloadTemplates(); });
 	connect(viewParts.addButton, &QPushButton::clicked, this, [this]() { actions->addSelectedTemplateToScene(); });
+	connect(viewParts.applyServerPortButton, &QPushButton::clicked, this, [this]() { actions->applyServerPort(); });
 
 	connect(viewParts.clockToggle, &QCheckBox::toggled, this,
 		[this](bool checked) { actions->onClockTogglechanged(checked); });
+	connect(viewParts.timestampToggle, &QCheckBox::toggled, this, [this]() { actions->scheduleSave(); });
+	connect(viewParts.nextToggle, &QCheckBox::toggled, this, [this]() { actions->scheduleSave(); });
+	connect(viewParts.templateComboBox, &QComboBox::currentIndexChanged, this,
+		[this]() { actions->scheduleSave(); });
+	connect(viewParts.restrictNextOriginToggle, &QCheckBox::toggled, this,
+		[this](bool checked) { actions->onRestrictNextOriginChanged(checked); });
+	connect(viewParts.saveTimer, &QTimer::timeout, this, [this]() { actions->saveConfig(); });
 }
 
 void SetoliaDockWidget::bootstrap()
 {
+	actions->prepareUserTemplates();
 	actions->reloadTemplates();
 
 	// Load saved configuration
@@ -188,14 +249,20 @@ void SetoliaDockWidget::bootstrap()
 	if (configManager->loadConfig(config)) {
 		actions->applyConfig(config);
 	}
-	actions->onTextStateChanged();
+	actions->registerHotkeys(config.hotkeys);
+	actions->refreshState();
 	actions->startStreaming();
+	// OBS may already be streaming when the dock is created (e.g. streaming started before the plugin
+	// finished loading); OBS_FRONTEND_EVENT_STREAMING_STARTED is not sent again in that case.
+	actions->resumeStreamingTimerIfActive();
+	// Save edits from now on (not while restoring, so a config that failed to load is not overwritten
+	// without a user action).
+	actions->setAutosaveEnabled(true);
 }
 
 void SetoliaDockWidget::shutdown()
 {
-	actions->saveConfig();
-	actions->stopStreaming();
-	actions->stopClock();
-	actions->stopStreamingTimer();
+	// Normally finalize() already ran on OBS_FRONTEND_EVENT_EXIT. After that libobs may be shut down, so the
+	// destructor must not save or touch OBS again.
+	finalize();
 }
